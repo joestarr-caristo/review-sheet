@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Review Spreadsheet</title>
 
   <style>
@@ -22,26 +23,38 @@
       opacity: 0.6;
       cursor: not-allowed;
     }
+
+    #errorDetails {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
   </style>
 </head>
 
 <body>
   <h3>Review Spreadsheet</h3>
 
-  <input id="docName" aria-label="Case ID" placeholder="Enter case ID" />
+  <form id="reviewForm">
+    <input id="docName" aria-label="Case ID" placeholder="Enter case ID" required />
 
-  <select id="templateType" aria-label="Spreadsheet template">
-    <option value="" disabled selected hidden>Select template</option>
-    <option value="standard">Standard Template</option>
-    <option value="paired">Paired Template</option>
-    <option value="novo">Novo Paired Template</option>
-    <option value="novo1">Novo Single Timepoint Template</option>
-    <option value="virdict">VIRDICT Unsupported</option>
-  </select>
+    <select id="templateType" aria-label="Spreadsheet template" required>
+      <option value="" disabled selected hidden>Select template</option>
+      <option value="standard">Standard Template</option>
+      <option value="paired">Paired Template</option>
+      <option value="novo">Novo Paired Template</option>
+      <option value="novo1">Novo Single Timepoint Template</option>
+      <option value="virdict">VIRDICT</option>
+    </select>
 
-  <button id="createBtn" type="button">Create</button>
+    <button id="createBtn" type="submit">Create</button>
+  </form>
 
   <p id="result" role="status"></p>
+
+  <details id="errorPanel" hidden>
+    <summary>Power Automate response</summary>
+    <pre id="errorDetails"></pre>
+  </details>
 
   <script>
     const webhookUrls = {
@@ -57,7 +70,7 @@
       novo1:
         "https://defaultd2d5a7da0ed94596840e63695c39f6.86.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/ee2f211c2c4a49d6aa08f145766382f4/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=-SdiRP1Wd264lqchwP5IN_vSIEJB-TIbhXrWVOnxfvo",
 
-      virdict: "https://defaultd2d5a7da0ed94596840e63695c39f6.86.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/23/workflows/7a60779250574367a19943715baae6bf/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=aZ0fctQYq0NfGlXUQtAjQq1HqLHecW5yxBB9_LIW2Do"
+      virdict: "", // Paste the full VIRDICT webhook URL between the quotes.
     };
 
     const fileExtensions = {
@@ -65,72 +78,76 @@
       paired: "xlsx",
       novo: "xlsx",
       novo1: "xlsm",
-      virdict: "xlsx"
+      virdict: "xlsx",
     };
 
     const caseReviewsUrl =
       "https://caristodiagnostics.sharepoint.com/Shared%20Documents%2FImage%20Analysis%2FIA%20-%20UK%2F%28PERP%29%20Plaque%20Escalation%20Review%20Process%2FCase%20Reviews";
 
+    const form = document.getElementById("reviewForm");
     const nameInput = document.getElementById("docName");
     const templateSelect = document.getElementById("templateType");
     const button = document.getElementById("createBtn");
     const result = document.getElementById("result");
+    const errorPanel = document.getElementById("errorPanel");
+    const errorDetails = document.getElementById("errorDetails");
 
-    button.addEventListener("click", createDoc);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
 
-    async function createDoc() {
-      const name = nameInput.value.trim();
-      const templateType = templateSelect.value;
+      if (button.disabled) {
+        return;
+      }
 
-      if (!name) {
+      result.textContent = "";
+      errorPanel.hidden = true;
+      errorPanel.open = false;
+      errorDetails.textContent = "";
+
+      const filename = nameInput.value.trim();
+      const template = templateSelect.value;
+      const webhookUrl = webhookUrls[template].trim();
+
+      if (!filename) {
         result.textContent = "Please enter a case ID.";
         nameInput.focus();
         return;
       }
 
-      if (!templateType) {
-        result.textContent = "Please select a template.";
-        templateSelect.focus();
-        return;
-      }
-
-      const webhookUrl = webhookUrls[templateType].trim();
-
       if (!webhookUrl) {
-        result.textContent = "Add the VIRDICT webhook URL in the HTML before using this template.";
+        result.textContent = "Paste the VIRDICT webhook URL into the HTML first.";
         return;
       }
 
       button.disabled = true;
-      result.textContent = "Creating document";
-
-      let dots = 0;
-      const loadingInterval = setInterval(() => {
-        dots = (dots + 1) % 4;
-        result.textContent = "Creating document" + ".".repeat(dots);
-      }, 500);
+      result.textContent = "Creating document…";
 
       try {
         const response = await fetch(webhookUrl, {
           method: "POST",
           headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            filename: name,
-            template: templateType
-          })
+          body: JSON.stringify({ filename, template }),
         });
 
         if (!response.ok) {
           result.textContent = `Error creating document (HTTP ${response.status}).`;
+
+          const details = await response.text().catch(() => "");
+          if (details.trim()) {
+            errorDetails.textContent = details;
+            errorPanel.hidden = false;
+            errorPanel.open = true;
+          }
+
           return;
         }
 
-        const encodedName = encodeURIComponent(name);
-        const extension = fileExtensions[templateType];
-
+        const encodedName = encodeURIComponent(filename);
+        const extension = fileExtensions[template];
         const link = document.createElement("a");
+
         link.href = `${caseReviewsUrl}/${encodedName}.${extension}?web=1`;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
@@ -138,12 +155,12 @@
 
         result.replaceChildren(link);
       } catch {
-        result.textContent = "Error creating document. Check the webhook URL and connection.";
+        result.textContent =
+          "Could not complete the request. Check the webhook URL and your connection.";
       } finally {
-        clearInterval(loadingInterval);
         button.disabled = false;
       }
-    }
+    });
   </script>
 </body>
 </html>
