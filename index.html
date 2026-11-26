@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <title>Review Spreadsheet</title>
@@ -26,118 +26,124 @@
 </head>
 
 <body>
+  <h3>Review Spreadsheet</h3>
 
-<h3>Review Spreadsheet</h3>
+  <input id="docName" aria-label="Case ID" placeholder="Enter case ID" />
 
-<input id="docName" placeholder="Enter case ID" />
+  <select id="templateType" aria-label="Spreadsheet template">
+    <option value="" disabled selected hidden>Select template</option>
+    <option value="standard">Standard Template</option>
+    <option value="paired">Paired Template</option>
+    <option value="novo">Novo Paired Template</option>
+    <option value="novo1">Novo Single Timepoint Template</option>
+    <option value="virdict">VIRDICT Unsupported</option>
+  </select>
 
-<select id="templateType">
-  <option value="" disabled selected hidden>Select template</option>
-  <option value="standard">Standard Template</option>
-  <option value="paired">Paired Template</option>
-  <option value="novo">Novo Paired Template</option>
-  <option value="novo1">Novo Single Timepoint Template</option>
-</select>
+  <button id="createBtn" type="button">Create</button>
 
-<button id="createBtn" onclick="createDoc()">Create</button>
+  <p id="result" role="status"></p>
 
-<p id="result"></p>
+  <script>
+    const webhookUrls = {
+      standard:
+        "https://defaultd2d5a7da0ed94596840e63695c39f6.86.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/7a17b7557f414bc2a4a8ca64b8502b00/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=jr_DGykVYbpCUrgMJrt8NhyMVtmVd81AvV95vlWldL0",
 
-<script>
-let loadingInterval;
+      paired:
+        "https://defaultd2d5a7da0ed94596840e63695c39f6.86.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/f25a989131e74f8b9f2a557154ddd347/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=H9S05d8DsRvgfuIsVBvT3kGh1xqbK2GuWHNbxl4IHvc",
 
-async function createDoc() {
-  const name = document.getElementById("docName").value.trim();
-  const templateType = document.getElementById("templateType").value;
+      novo:
+        "https://defaultd2d5a7da0ed94596840e63695c39f6.86.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/3b6a1dfd475d4aa4ae29fc879a71df08/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=weeRVPTfO8xpS_ZAPr8l3xbSQN9W5sd7GL7zQ_o5VP4",
 
-  const result = document.getElementById("result");
-  const button = document.getElementById("createBtn");
+      novo1:
+        "https://defaultd2d5a7da0ed94596840e63695c39f6.86.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/ee2f211c2c4a49d6aa08f145766382f4/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=-SdiRP1Wd264lqchwP5IN_vSIEJB-TIbhXrWVOnxfvo",
 
-  if (!name) {
-    alert("Please enter case ID");
-    return;
-  }
+      virdict: "https://defaultd2d5a7da0ed94596840e63695c39f6.86.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/23/workflows/7a60779250574367a19943715baae6bf/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=aZ0fctQYq0NfGlXUQtAjQq1HqLHecW5yxBB9_LIW2Do"
+    };
 
-  if (!templateType) {
-    alert("Please select a template");
-    return;
-  }
+    const fileExtensions = {
+      standard: "xlsm",
+      paired: "xlsx",
+      novo: "xlsx",
+      novo1: "xlsm",
+      virdict: "xlsx"
+    };
 
-  const webhookUrls = {
-    standard:
-      "https://defaultd2d5a7da0ed94596840e63695c39f6.86.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/7a17b7557f414bc2a4a8ca64b8502b00/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=jr_DGykVYbpCUrgMJrt8NhyMVtmVd81AvV95vlWldL0",
+    const caseReviewsUrl =
+      "https://caristodiagnostics.sharepoint.com/Shared%20Documents%2FImage%20Analysis%2FIA%20-%20UK%2F%28PERP%29%20Plaque%20Escalation%20Review%20Process%2FCase%20Reviews";
 
-    paired:
-      "https://defaultd2d5a7da0ed94596840e63695c39f6.86.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/f25a989131e74f8b9f2a557154ddd347/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=H9S05d8DsRvgfuIsVBvT3kGh1xqbK2GuWHNbxl4IHvc",
+    const nameInput = document.getElementById("docName");
+    const templateSelect = document.getElementById("templateType");
+    const button = document.getElementById("createBtn");
+    const result = document.getElementById("result");
 
-    novo:
-      "https://defaultd2d5a7da0ed94596840e63695c39f6.86.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/3b6a1dfd475d4aa4ae29fc879a71df08/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=weeRVPTfO8xpS_ZAPr8l3xbSQN9W5sd7GL7zQ_o5VP4",
+    button.addEventListener("click", createDoc);
 
-    novo1:
-      "https://defaultd2d5a7da0ed94596840e63695c39f6.86.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/ee2f211c2c4a49d6aa08f145766382f4/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=-SdiRP1Wd264lqchwP5IN_vSIEJB-TIbhXrWVOnxfvo"
-  };
+    async function createDoc() {
+      const name = nameInput.value.trim();
+      const templateType = templateSelect.value;
 
-  const encodedName = encodeURIComponent(name);
+      if (!name) {
+        result.textContent = "Please enter a case ID.";
+        nameInput.focus();
+        return;
+      }
 
-  const outputUrls = {
-    standard:
-      `https://caristodiagnostics.sharepoint.com/Shared%20Documents%2FImage%20Analysis%2FIA%20-%20UK%2F%28PERP%29%20Plaque%20Escalation%20Review%20Process%2FCase%20Reviews/${encodedName}.xlsm?web=1`,
+      if (!templateType) {
+        result.textContent = "Please select a template.";
+        templateSelect.focus();
+        return;
+      }
 
-    paired:
-      `https://caristodiagnostics.sharepoint.com/Shared%20Documents%2FImage%20Analysis%2FIA%20-%20UK%2F%28PERP%29%20Plaque%20Escalation%20Review%20Process%2FCase%20Reviews/${encodedName}.xlsx?web=1`,
+      const webhookUrl = webhookUrls[templateType].trim();
 
-    novo:
-      `https://caristodiagnostics.sharepoint.com/Shared%20Documents%2FImage%20Analysis%2FIA%20-%20UK%2F%28PERP%29%20Plaque%20Escalation%20Review%20Process%2FCase%20Reviews/${encodedName}.xlsx?web=1`,
+      if (!webhookUrl) {
+        result.textContent = "Add the VIRDICT webhook URL in the HTML before using this template.";
+        return;
+      }
 
-    novo1:
-      `https://caristodiagnostics.sharepoint.com/Shared%20Documents%2FImage%20Analysis%2FIA%20-%20UK%2F%28PERP%29%20Plaque%20Escalation%20Review%20Process%2FCase%20Reviews/${encodedName}.xlsm?web=1`
-  };
+      button.disabled = true;
+      result.textContent = "Creating document";
 
-  let dots = 0;
-  result.textContent = "Creating document";
+      let dots = 0;
+      const loadingInterval = setInterval(() => {
+        dots = (dots + 1) % 4;
+        result.textContent = "Creating document" + ".".repeat(dots);
+      }, 500);
 
-  loadingInterval = setInterval(() => {
-    dots = (dots + 1) % 4;
-    result.textContent = "Creating document" + ".".repeat(dots);
-  }, 500);
+      try {
+        const response = await fetch(webhookUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            filename: name,
+            template: templateType
+          })
+        });
 
-  button.disabled = true;
+        if (!response.ok) {
+          result.textContent = `Error creating document (HTTP ${response.status}).`;
+          return;
+        }
 
-  try {
-    const response = await fetch(webhookUrls[templateType], {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        filename: name,
-        template: templateType
-      })
-    });
+        const encodedName = encodeURIComponent(name);
+        const extension = fileExtensions[templateType];
 
-    if (!response.ok) {
-      throw new Error(`Flow failed with status ${response.status}`);
+        const link = document.createElement("a");
+        link.href = `${caseReviewsUrl}/${encodedName}.${extension}?web=1`;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Open spreadsheet";
+
+        result.replaceChildren(link);
+      } catch {
+        result.textContent = "Error creating document. Check the webhook URL and connection.";
+      } finally {
+        clearInterval(loadingInterval);
+        button.disabled = false;
+      }
     }
-
-    const url = outputUrls[templateType];
-
-    if (!url) {
-      throw new Error("No output URL configured for this template");
-    }
-
-    result.innerHTML =
-      `<a href="${url}" target="_blank">Open spreadsheet</a>`;
-
-  } catch (err) {
-    result.textContent = "Error creating document";
-    console.error(err);
-
-  } finally {
-    clearInterval(loadingInterval);
-    button.disabled = false;
-  }
-}
-</script>
-
+  </script>
 </body>
 </html>
